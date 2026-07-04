@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: backtest-worker
+    env: docker
+    dockerfilePath: python-workers/Dockerfile
+    dockerTarget: backtest-worker
+    envVars:
+      - key: PORT
+        value: 8001
+
+  - type: web
+    name: mirofish-worker
+    env: docker
+    dockerfilePath: python-workers/Dockerfile
+    dockerTarget: mirofish-worker
+    envVars:
+      - key: PORT
+        value: 8002
+
+  - type: web
+    name: compliance-worker
+    env: docker
+    dockerfilePath: python-workers/Dockerfile
+    dockerTarget: compliance-worker
+    envVars:
+      - key: PORT
+        value: 8003

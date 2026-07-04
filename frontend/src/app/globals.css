@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+:root {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  
+  /* Tactical Palette */
+  --tactical-emerald: #00ff88;
+  --tactical-blue: #3b82f6;
+  --tactical-red: #ff0055;
+  --tactical-amber: #f59e0b;
+  --tactical-gray: #1a1a1a;
+  --tactical-border: rgba(255, 255, 255, 0.1);
+  --tactical-glass: rgba(255, 255, 255, 0.05);
+}
+
+@theme {
+  --color-tactical-emerald: var(--tactical-emerald);
+  --color-tactical-blue: var(--tactical-blue);
+  --color-tactical-red: var(--tactical-red);
+  --color-tactical-amber: var(--tactical-amber);
+  --color-tactical-gray: var(--tactical-gray);
+  --color-tactical-border: var(--tactical-border);
+  --color-tactical-glass: var(--tactical-glass);
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer base {
+  * {
+    border-color: var(--tactical-border);
+  }
+}

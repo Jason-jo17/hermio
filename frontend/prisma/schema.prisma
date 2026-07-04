@@ -1,0 +1,247 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String      @id @default(cuid())
+  email                 String      @unique
+  name                  String?
+  avatar_url            String?
+  jurisdiction          String      @default("US") // 'US', 'India', 'EU'
+  compliance_tier       String      @default("retail") // 'retail', 'ria', 'ia', 'mifid'
+  
+  // Broker API keys (encrypted)
+  broker_keys_encrypted Json?       // { zerodha_api_key, alpaca_api_key }
+  
+  // Subscription
+  subscription_tier     String      @default("free") // 'free', 'pro', 'enterprise'
+  subscription_valid_until DateTime?
+  
+  created_at            DateTime    @default(now())
+  updated_at            DateTime    @updatedAt
+  
+  research_reports      ResearchReport[]
+  portfolios            Portfolio[]
+  product_validations   ProductValidation[]
+  compliance_logs       ComplianceLog[]
+  
+  @@map("users")
+}
+
+model ResearchReport {
+  id                    String      @id @default(cuid())
+  user_id               String
+  user                  User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  // Input
+  ticker                String      // 'AAPL', 'RELIANCE.NS', 'VOW3.DE'
+  exchange              String      // 'NASDAQ', 'NSE', 'XETRA'
+  jurisdiction          String      // 'US', 'India', 'EU'
+  research_question     String      @db.Text // User's original question
+  
+  // LLM Thesis Generation
+  thesis_status         String      @default("pending") // 'pending', 'generating', 'generated', 'failed'
+  thesis_text           String?     @db.Text
+  thesis_json           Json?       // Structured hypothesis spec
+  thesis_llm_model      String?     // 'claude-sonnet-4-6'
+  thesis_prompt_hash    String?     // SHA256 of system + user prompt
+  thesis_token_count    Int?
+  thesis_cost_usd       Float?
+  
+  // Backtest
+  backtest_status       String      @default("pending") // 'pending', 'running', 'completed', 'failed'
+  backtest_engine       String?     // 'vectorbt', 'nautilus'
+  backtest_spec_json    Json?       // { universe, signals, weights, rebalance, risk_limits }
+  backtest_results_json Json?       // { sharpe, dsr, equity_curve, trades, monte_carlo }
+  backtest_duration_sec Int?
+  
+  // Multi-Agent Simulation
+  simulation_status     String      @default("pending") // 'pending', 'running', 'completed', 'failed'
+  simulation_type       String?     // 'mirofish', 'twinmarket', 'abides'
+  simulation_agents_n   Int?        @default(1000)
+  simulation_rounds_n   Int?        @default(30)
+  simulation_results_json Json?     // { coalitions, sentiment_timeline, emergent_themes }
+  simulation_cost_usd   Float?
+  
+  // Compliance Gate
+  compliance_status     String      @default("pending") // 'pending', 'passed', 'warned', 'blocked'
+  compliance_results_json Json?
+  compliance_warnings   Json?       // [ { rule_id, message, severity } ]
+  compliance_blocked_reasons Json?
+  
+  // Metadata
+  created_at            DateTime    @default(now())
+  updated_at            DateTime    @updatedAt
+  completed_at          DateTime?
+  
+  @@index([user_id, created_at])
+  @@index([ticker, exchange])
+  @@map("research_reports")
+}
+
+model Portfolio {
+  id                    String      @id @default(cuid())
+  user_id               String
+  user                  User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  name                  String
+  jurisdiction          String
+  tickers_json          Json        // [ { ticker, weight, exchange } ]
+  
+  // Optimization
+  optimization_status   String      @default("pending")
+  optimization_method   String?     // 'mean_variance', 'risk_parity', 'black_litterman', 'nco'
+  optimization_constraints Json?
+  optimization_results_json Json?   // { weights, sharpe, vol, efficient_frontier }
+  
+  // Stress Test
+  stress_test_status    String      @default("pending")
+  stress_test_scenarios Json?       // [ { name, shocks } ]
+  stress_test_results_json Json?
+  
+  created_at            DateTime    @default(now())
+  updated_at            DateTime    @updatedAt
+  
+  @@index([user_id, created_at])
+  @@map("portfolios")
+}
+
+model ProductValidation {
+  id                    String      @id @default(cuid())
+  user_id               String
+  user                  User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  product_name          String
+  prd_text              String      @db.Text
+  hypothesis            String      @db.Text
+  
+  // Persona Generation
+  personas_status       String      @default("pending")
+  personas_json         Json?       // [ { name, bio, demographics, price_sensitivity } ]
+  personas_calibrated   Boolean     @default(false)
+  
+  // Elicitation
+  elicitation_method    String?     // 'van_westendorp', 'gabor_granger', 'conjoint'
+  elicitation_results_json Json?
+  
+  // Simulation
+  simulation_status     String      @default("pending")
+  simulation_agents_n   Int?        @default(5000)
+  simulation_results_json Json?
+  
+  // Calibration
+  calibration_status    String      @default("pending")
+  calibration_human_n   Int?        // Real human sample size
+  calibration_fidelity_json Json?   // Subgroup-fidelity diagnostics
+  
+  created_at            DateTime    @default(now())
+  updated_at            DateTime    @updatedAt
+  
+  @@index([user_id, created_at])
+  @@map("product_validations")
+}
+
+model ComplianceLog {
+  id                    String      @id @default(cuid())
+  user_id               String
+  user                  User        @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  
+  resource_type         String      // 'research_report', 'portfolio', 'product_validation'
+  resource_id           String
+  
+  jurisdiction          String
+  rule_pack_version     String
+  
+  // Checks
+  checks_json           Json        // [ { rule_id, passed, warnings, errors } ]
+  
+  // Sanctions Screening
+  sanctions_screened    Boolean     @default(false)
+  sanctions_hits_json   Json?       // [ { list, entity, score } ]
+  
+  // Audit Trail
+  llm_model_version     String?
+  prompt_hash           String?
+  code_hash             String?     // Git SHA of code version
+  dataset_hash          String?     // Hash of data inputs
+  
+  created_at            DateTime    @default(now())
+  
+  @@index([user_id, created_at])
+  @@index([resource_type, resource_id])
+  @@map("compliance_logs")
+}
+
+model Ticker {
+  id                    String      @id @default(cuid())
+  symbol                String
+  name                  String
+  exchange              String
+  country               String
+  sector                String?
+  industry              String?
+  
+  // Identifiers
+  isin                  String?
+  cusip                 String?
+  figi                  String?
+  lei                   String?
+  
+  created_at            DateTime    @default(now())
+  updated_at            DateTime    @updatedAt
+  
+  @@unique([symbol, exchange])
+  @@index([country])
+  @@map("tickers")
+}
+
+model BacktestJob {
+  id                    String      @id @default(cuid())
+  research_report_id    String      @unique
+  
+  status                String      @default("pending") // 'pending', 'running', 'completed', 'failed'
+  engine                String      // 'vectorbt', 'nautilus'
+  spec_json             Json
+  
+  started_at            DateTime?
+  completed_at          DateTime?
+  duration_seconds      Int?
+  
+  results_s3_path       String?     // Path to full results in S3
+  error_message         String?     @db.Text
+  
+  @@index([status])
+  @@map("backtest_jobs")
+}
+
+model SimulationJob {
+  id                    String      @id @default(cuid())
+  research_report_id    String?
+  product_validation_id String?
+  
+  status                String      @default("pending")
+  type                  String      // 'mirofish', 'twinmarket', 'park_calibration'
+  
+  agents_n              Int
+  rounds_n              Int
+  
+  current_round         Int         @default(0)
+  current_agents        Int         @default(0)
+  
+  started_at            DateTime?
+  completed_at          DateTime?
+  duration_seconds      Int?
+  
+  results_s3_path       String?
+  error_message         String?     @db.Text
+  
+  @@index([status])
+  @@map("simulation_jobs")
+}

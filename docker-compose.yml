@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/fintelligence
+    depends_on:
+      - db
+
+  backtest-worker:
+    build:
+      context: ./python-workers
+      target: backtest-worker
+    ports:
+      - "8001:8001"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/fintelligence
+
+  mirofish-worker:
+    build:
+      context: ./python-workers
+      target: mirofish-worker
+    ports:
+      - "8002:8002"
+
+  compliance-worker:
+    build:
+      context: ./python-workers
+      target: compliance-worker
+    ports:
+      - "8003:8003"
+
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=fintelligence
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+
+volumes:
+  db-data:
